@@ -3,7 +3,7 @@
 covers: each public symbol of the usenet package
 source: usenet/__init__.py
 generated: no
-verify: python3 -c 'import re,sys;t=open("docs/api-reference.md").read();b=re.findall("```python\n(.*?)```",t,re.S);[compile(c,"docs/api-reference.md","exec") for c in b];[exec(l) for c in b for l in re.findall("^(?:from [a-z_.]+ import [^(\n]+|import [a-z_., ]+)$",c,re.M)];sys.exit(not b)'
+verify: python3 -c 'import re,sys,inspect,usenet;t=open("docs/api-reference.md").read();exec(re.findall("```python\n(.*?)```",t,re.S)[0]);N=re.findall(r"^\| `(\w+)` \| (?:`\((.*?)\)`)?",t,re.M)+re.findall(r"^\| `(\w+)\((.*?)\)`",t,re.M);G=lambda n:[k if p.default is inspect._empty else (k,p.default) for k,p in inspect.signature(getattr(usenet,n)).parameters.items()];D=lambda s:[(p.split("=")[0],eval(p.split("=")[1])) if "=" in p else p for p in s.split(", ") if p];M=re.findall(r"`(\w+)`",t.split("## UsenetServer members\n")[1].split("\n## Functions\n")[0]);u=usenet.UsenetServer("x");u._dead=True;sys.exit(len(N)<9 or any(D(s)!=G(n) for n,s in N if s or n in ("load_server_records",)) or any(not hasattr(u,x) for x in M if x not in ("True","POST")))'
 see: dataset.md
 -->
 

@@ -3,7 +3,7 @@
 covers: what UsenetServer.post sends
 source: usenet/server_entry.py:UsenetServer.post
 generated: no
-verify: python3 -c 'import re,sys;t=open("docs/posting.md").read();b=re.findall("```python\n(.*?)```",t,re.S);[compile(c,"docs/posting.md","exec") for c in b];[exec(l) for c in b for l in re.findall("^(?:from [a-z_.]+ import [^(\n]+|import [a-z_., ]+)$",c,re.M)];sys.exit(not b)'
+verify: python3 -c 'import re,sys,io,contextlib,nntplib,unittest.mock as m;t=open("docs/posting.md").read();P=[];N=m.MagicMock();L=lambda *a:("",type("I",(),dict(lines=list(a))));N.getwelcome.return_value="200 ready (posting ok)";N.getcapabilities.return_value=dict(VERSION=["2"],POST=[]);N.group.return_value=("",1,7,7,"g");N.head.return_value=L(b"Subject: Regex",b"From: alice@example.org",b"Date: Thu, 29 May 2025 14:30:00 GMT");N.body.return_value=L(b"The re module matches patterns.");N.post.side_effect=lambda b:P.append(b.decode().replace("\r",""));nntplib.NNTP=lambda *a,**k:N;f=io.StringIO();r=contextlib.redirect_stdout(f);r.__enter__();[exec(c,{}) for c in re.findall("```python\n(.*?)```",t,re.S)];r.__exit__(None,None,None);sys.exit([f.getvalue() or P[-1]+"\n"]!=re.findall("```text\n(.*?)```",t,re.S) or False)'
 see: servers.md
 -->
 
@@ -17,6 +17,17 @@ from usenet import UsenetServer
 with UsenetServer("news.example.org", user="name", pswd="password") as server:
     server.post("The message body.", subject="Test", group="misc.test,alt.test",
                 headers={"Reply-To": "me@example.org"})
+```
+
+The library sends this text:
+
+```text
+Reply-To: me@example.org
+Subject: Test
+Newsgroups: misc.test,alt.test
+From: Anonymous User <anonymous@example.com>
+
+The message body.
 ```
 
 ## Headers
