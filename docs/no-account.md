@@ -1,44 +1,50 @@
 # No-account access
+<!-- agent-hint
+covers: which bundled servers need no account and how to probe a server
+source: usenet/probe.py, usenet/data/servers.json
+generated: no
+verify: python3 -c 'import re,sys,subprocess;t=open("docs/no-account.md").read();p=re.findall("```python\n(.*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not p or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=__import__("tempfile").mkdtemp()).stdout!=o for c,o in p))'
+see: data-model.md
+-->
 
-Most public NNTP servers allow **anonymous reading** but require a free account
-to **post**. A few accept anonymous posts. `usenet.probe` checks this per host.
+Many public servers allow a read with no account. Few accept a post with no account.
+"No account" does not hide you: the server sees your IP address.
 
-## Verified entry points
-
-Live-probed (policy drifts over time — re-probe to refresh):
-
-| Server | Anonymous read | Anonymous post |
-| --- | --- | --- |
-| `paganini.bofh.team` | yes | **yes** |
-| `news.tcpreset.net` | yes | **yes** |
-| `news.neodome.net` | yes | no (account to post) |
-| `news.samoylyk.net` | yes | no |
-| `freenews.netfront.net` | yes | no |
-| `news.bbs.nz` | yes | no |
-| `news.dizum.net` | yes | no |
-
-`paganini.bofh.team` and `news.tcpreset.net` accept anonymous posts (including
-to `alt.anonymous.messages`) and need no registration.
-
-## Probing
+## The bundled flags
 
 ```python
-from usenet import probe_server, probe_many
+from usenet import load_server_records
 
-p = probe_server("paganini.bofh.team", try_post=True)   # posts to misc.test
-print(p.host, p.anon_read, p.anon_post)
-
-results = probe_many(["news.neodome.net", "paganini.bofh.team"], try_post=True)
-posters = [p.host for p in results if p.anon_post]
+for r in load_server_records():
+    print(f"{r.host:28} read={r.anon_read} post={r.anon_post}")
 ```
 
-`probe_server` returns a frozen `ServerProbe` with `connects`, `reads`,
-`posts`, `welcome`, `capabilities`, plus `anon_read`/`anon_post` helpers. With
-`try_post=True` it posts a one-line probe to a test group (`misc.test`); run it
-sparingly, not in a loop. See `examples/probe_servers.py`.
+```text
+paganini.bofh.team           read=True post=True
+news.tcpreset.net            read=True post=True
+news.neodome.net             read=True post=False
+news.samoylyk.net            read=True post=False
+freenews.netfront.net        read=True post=False
+news.bbs.nz                  read=True post=False
+news.dizum.net               read=True post=False
+news.eternal-september.org   read=False post=False
+```
 
-## Refreshing the bundled list
+These values are stored in the file. A server can change its policy, so probe it before you depend on it.
 
-The bundled `usenet/data/servers.json` carries `anon_read`/`anon_post` flags.
-Re-probe and update it when servers change. The legacy directory scrapers in
-`usenet.scrappers` can seed new candidate hosts (see [servers](servers.md)).
+## Probe a server
+
+This example connects to a server.
+
+```bash
+python -c 'from usenet import probe_server; print(probe_server("news.neodome.net"))'
+```
+
+`probe_server(host, try_post=False, post_group="misc.test", timeout=10)` returns a `ServerProbe` with
+`connects`, `reads`, `posts`, `welcome`, `capabilities` and `error`, and the properties `anon_read` and `anon_post`.
+`probe_many(hosts, ...)` probes a list.
+
+> **Warning.** With `try_post=True`, the probe publishes a real article in `misc.test`. Do not run it in a loop.
+
+---
+[← Prev](servers.md) · [Home](index.md) · [Next →](data-model.md)

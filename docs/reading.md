@@ -1,127 +1,63 @@
-# Reading Articles
+# Reading
+<!-- agent-hint
+covers: how to fetch articles and what each field holds
+source: usenet/server_entry.py, usenet/article_entry.py
+generated: no
+verify: python3 -c 'import re,sys,subprocess;t=open("docs/reading.md").read();p=re.findall("```python\n(.*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not p or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=__import__("tempfile").mkdtemp()).stdout!=o for c,o in p))'
+see: posting.md
+-->
 
-## Browsing a group (recommended)
+This page shows how to fetch articles and read their fields.
 
-`get_articles()` selects a group and returns its most recent articles,
-newest-first. It works on public servers even where `NEWNEWS` is disabled (the
-common case), so this is the reliable way to browse:
+## Example
 
-```python
-from usenet import UsenetServer
-
-with UsenetServer("news.neodome.net") as server:   # anonymous reading
-    for article in server.get_articles("comp.lang.python", limit=10):
-        print(article.subject, article.author, article.date)
-        print(article.text[:200])
-```
-
-A cancelled or expired article number in the range is tolerated (its fields
-come back empty rather than raising).
-
-## Fetching by date (NEWNEWS)
-
-`get_new_news()` uses the `NEWNEWS` command:
+An `Article` can be built from lines, with no server.
 
 ```python
-from datetime import timedelta, date
+from usenet import Article
 
-with UsenetServer("news.neodome.net") as server:
-    articles = server.get_new_news("comp.lang.python", since=timedelta(days=7))
-    articles = server.get_new_news("comp.lang.python", since=date(2025, 5, 1))
+article = Article("<1@example.org>",
+                  headers=["From: alice@example.org", "Subject: Regex",
+                           "Date: Thu, 29 May 2025 14:30:00 GMT", "Content-Language: en"],
+                  body=["The re module", "matches patterns."])
+print(article.subject, "|", article.author, "|", article.language)
+print(article.date.isoformat())
+print(article.text)
 ```
 
-The `since` parameter accepts `timedelta` (relative to today), `date` (on or
-after), or `None` (last 5 days). **Most public servers disable `NEWNEWS`**, in
-which case this returns an empty list — prefer `get_articles()` for browsing.
-
-## The Article model
-
-`Article` is a lightweight wrapper around an article ID. Its properties are lazily fetched on first access:
-
-```python
-article = articles[0]
-
-print(article.article_id)          # e.g. '<123456@server.org>'
-print(article.subject)              # parsed from Subject header
-print(article.author)               # parsed from From header
-print(article.date)                 # datetime parsed from the Date header
-print(article.language)             # Content-Language header, or None
-print(article.text)                 # decoded article body as a single string
-print(article.headers)              # dict of all headers
+```text
+Regex | alice@example.org | en
+2025-05-29T14:30:00+00:00
+The re module
+matches patterns.
 ```
 
-## Lazy header and body retrieval
+## Methods
 
-Inside a `with` context, headers and body are fetched on first access:
+| Method | Command | Result |
+| :--- | :--- | :--- |
+| `get_articles(group, limit=10)` | `GROUP` | The newest article numbers of the group, newest first. |
+| `get_new_news(group, since=None)` | `NEWNEWS` | Articles since a `date` or a `timedelta`. The default is 5 days. |
+| `get_article(article_id)` | `ARTICLE` | One article, or `None`. |
+| `get_groups()` | `LIST` | `(response, groups)`; each group is `(name, last, first, flag)`. |
+| `get_new_groups(since=None)` | `NEWGROUPS` | `(response, groups)` since a date. |
 
-```python
-with UsenetServer("news.eternal-september.org") as server:
-    for article in server.get_new_news("comp.test"):
-        # these properties trigger network calls inside the context
-        subject = article.subject
-        body = article.text
-```
+Many public servers disable `NEWNEWS`. Then `get_new_news` returns an empty list. Use `get_articles`.
 
-Outside a context (or after the connection is closed), these properties return empty data:
+`get_article` returns an article with headers and an **empty** `text`.
 
-```python
-article = articles[0]
-article.bind(server.connection)  # or manually bind the connection
+## Fields
 
-# now lazy fetch will work
-subject = article.subject
-```
+`article_id`, `headers`, `subject`, `author`, `date`, `language` and `text`.
+An article from `get_articles` or `get_new_news` downloads its headers and body when you first read them.
+**Read them inside the `with` block.** After the block, a field that is not downloaded raises `AttributeError`.
 
-## Fetching a single article
+A cancelled or expired article has empty fields.
 
-If you have an article ID, fetch it directly:
+## Limits
 
-```python
-with UsenetServer("news.eternal-september.org") as server:
-    article = server.get_article("<12345@server.org>")
-    if article:
-        print(article.text)
-```
+- The library does not decode MIME parts or encoded header words.
+- A body line that is not UTF-8 becomes `<failed to decode line, binary data?>`.
 
-Returns `None` if the article does not exist (e.g., it was deleted).
-
-## Listing newsgroups
-
-Get the list of all groups the server carries:
-
-```python
-with UsenetServer("news.eternal-september.org") as server:
-    response, groups = server.get_groups()
-    print(f"Server carries {len(groups)} groups")
-    for group_name, last, first, posting_ok in groups:
-        print(f"{group_name}: {first} to {last} (post={posting_ok})")
-```
-
-Each group tuple contains `(name, last_article_num, first_article_num, posting_allowed)`.
-
-## New groups
-
-Discover groups created since a date:
-
-```python
-from datetime import date
-
-with UsenetServer("news.eternal-september.org") as server:
-    response, groups = server.get_new_groups(since=date(2025, 1, 1))
-    for group_name, _, _, _ in groups:
-        print(group_name)
-```
-
-## Headers dict
-
-The `headers` property is a dict keyed by header field name:
-
-```python
-article = articles[0]
-print(article.headers.get("From"))       # Author
-print(article.headers.get("Message-ID")) # Article ID
-print(article.headers.get("References")) # Reply chain
-print(article.headers.get("Date"))       # Raw date string (before parsing)
-```
-
-Common headers: `Subject`, `From`, `Date`, `Message-ID`, `Newsgroups`, `In-Reply-To`, `References`, `Content-Language`.
+---
+[← Prev](connecting.md) · [Home](index.md) · [Next →](posting.md)

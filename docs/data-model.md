@@ -1,132 +1,52 @@
-# Data Model
+# Data model
+<!-- agent-hint
+covers: the fields of ServerRecord and ArticleRecord
+source: usenet/models.py
+generated: no
+verify: python3 -c 'import re,sys,subprocess;t=open("docs/data-model.md").read();p=re.findall("```python\n(.*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not p or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=__import__("tempfile").mkdtemp()).stdout!=o for c,o in p))'
+see: api-reference.md
+-->
 
-## ServerRecord
+Two frozen dataclasses hold a server entry and a stored article.
 
-A frozen dataclass representing a public NNTP server:
-
-```python
-from usenet import ServerRecord
-
-@dataclass(frozen=True)
-class ServerRecord:
-    host: str
-    port: int = 119
-    tls_port: Optional[int] = None
-    post: Optional[bool] = None
-    auth: str = "none"
-    notes: str = ""
-```
-
-### Properties
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `host` | str | NNTP server hostname |
-| `port` | int | NNTP port (default 119) |
-| `tls_port` | int or None | TLS/SSL port if available |
-| `post` | bool or None | Whether posting is allowed |
-| `auth` | str | Authentication scheme ("none", "user", etc.) |
-| `notes` | str | Optional human notes |
-
-### Methods
-
-**`from_dict(data: dict) -> ServerRecord`**
-Construct from a dictionary. Accepts any subset of the fields; unspecified fields use defaults.
-
-```python
-record = ServerRecord.from_dict({
-    "host": "news.example.org",
-    "port": 119,
-    "post": True,
-})
-```
-
-**`to_server(timeout: int = 5) -> UsenetServer`**
-Create a `UsenetServer` instance (not yet connected).
-
-```python
-server = record.to_server(timeout=10)
-with server:
-    articles = server.get_new_news("comp.test")
-```
-
-### Immutability
-
-`ServerRecord` is immutable (frozen dataclass); fields cannot be reassigned after creation.
-
-## ArticleRecord
-
-A frozen dataclass representing a harvested Usenet article, suitable for publishing as a text corpus:
-
-```python
-from usenet import ArticleRecord
-
-@dataclass(frozen=True)
-class ArticleRecord:
-    group: str
-    message_id: str
-    subject: str
-    author: str
-    date: Optional[str]
-    language: Optional[str]
-    text: str
-```
-
-### Properties
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `group` | str | Newsgroup the article came from |
-| `message_id` | str | Unique article identifier |
-| `subject` | str | Article subject line |
-| `author` | str | From header (author) |
-| `date` | str or None | ISO-8601 timestamp or null |
-| `language` | str or None | Content-Language header or null |
-| `text` | str | Article body (decoded) |
-
-### Methods
-
-**`from_article(article: Article, group: str) -> ArticleRecord`**
-Convert a live `Article` object to a record (for building corpora):
-
-```python
-from usenet import UsenetServer, ArticleRecord
-
-with UsenetServer("news.eternal-september.org") as server:
-    for article in server.get_new_news("comp.test"):
-        record = ArticleRecord.from_article(article, "comp.test")
-        print(record.message_id, record.subject)
-```
-
-### Serialization
-
-`ArticleRecord` is a dataclass, so it can be converted to a dict:
+## Example
 
 ```python
 import json
 from dataclasses import asdict
+from usenet import Article, ArticleRecord, ServerRecord
 
-record = ArticleRecord.from_article(article, "comp.test")
-data = asdict(record)
-json_str = json.dumps(data)
+article = Article("<1@example.org>",
+                  headers=["From: a@example.org", "Subject: Lists",
+                           "Date: Fri, 30 May 2025 10:00:00 GMT"],
+                  body=["A list comprehension."])
+print(json.dumps(asdict(ArticleRecord.from_article(article, "comp.lang.python"))))
+print(ServerRecord.from_dict({"host": "news.example.org", "post": True}))
 ```
 
-Use this to build JSONL corpora for machine learning:
-
-```python
-import json
-
-for article in server.get_new_news("comp.test"):
-    record = ArticleRecord.from_article(article, "comp.test")
-    print(json.dumps(asdict(record)))
+```text
+{"group": "comp.lang.python", "message_id": "<1@example.org>", "subject": "Lists", "author": "a@example.org", "date": "2025-05-30T10:00:00+00:00", "language": null, "text": "A list comprehension."}
+ServerRecord(host='news.example.org', port=119, tls_port=None, post=True, anon_read=None, anon_post=True, auth='none', notes='')
 ```
 
-### Immutability
+## ServerRecord
 
-Like `ServerRecord`, `ArticleRecord` is frozen and cannot be modified after creation.
+| Field | Default | Content |
+| :--- | :--- | :--- |
+| `host` | required | Host name. |
+| `port` | `119` | NNTP port. `to_server()` does not use it. |
+| `tls_port` | `None` | TLS port of the server. The client does not use it. |
+| `post` | `anon_post` | Same as `anon_post`, for old data. |
+| `anon_read`, `anon_post` | `None` | Read or post with no account. |
+| `auth` | `"none"` | Text that describes the login rule. |
+| `notes` | `""` | Free text. |
 
-## Relationship to Article
+## ArticleRecord
 
-`Article` is a mutable, live wrapper around an article ID with lazy network retrieval. `ArticleRecord` is an immutable snapshot for storage. Use `ArticleRecord.from_article(article, group)` to convert.
+`group`, `message_id`, `subject`, `author`, `date` (ISO 8601 or `None`), `language` (or `None`) and `text`.
 
-See [Reading](reading.md) for details on `Article`.
+For an article from `get_articles`, `article_id` is the article number in the group, so `message_id` holds that
+number. It is not unique between servers. `headers["Message-ID"]` holds the message ID.
+
+---
+[← Prev](no-account.md) · [Home](index.md) · [Next →](api-reference.md)

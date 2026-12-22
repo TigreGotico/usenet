@@ -1,127 +1,56 @@
-# Discovering Servers
+# Servers
+<!-- agent-hint
+covers: the bundled server list and the directory scrapers
+source: usenet/known_servers.py, usenet/data/servers.json, usenet/scrappers/
+generated: no
+verify: python3 -c 'import re,sys,subprocess;t=open("docs/servers.md").read();p=re.findall("```python\n(.*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not p or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=__import__("tempfile").mkdtemp()).stdout!=o for c,o in p))'
+see: no-account.md
+-->
 
-## The bundled server list
+The package ships a list of public text servers in `usenet/data/servers.json`.
 
-A curated list of public NNTP servers ships with the package:
-
-```python
-from usenet import get_known_servers
-
-for server_record in get_known_servers():
-    print(f"{server_record.host}:{server_record.port}")
-```
-
-Each item is a `ServerRecord` (frozen dataclass) with fields:
-- `host` (str) — hostname
-- `port` (int, default 119) — NNTP port
-- `tls_port` (int or None) — TLS port if available
-- `post` (bool or None) — whether posting is allowed
-- `auth` (str, default "none") — authentication type ("none", "user", etc.)
-- `notes` (str) — optional comment
-
-### Filtering for posting
+## Example
 
 ```python
-from usenet import get_known_servers
+from usenet import load_server_records, get_known_servers
 
-for record in get_known_servers():
-    if record.post:
-        print(f"posting available on {record.host}")
+record = load_server_records()[0]
+print(record.host, record.port, record.tls_port)
+
+server = record.to_server(timeout=10)       # not connected
+print(type(server).__name__, server.url)
+print(next(get_known_servers()).url)
 ```
 
-### Convert to UsenetServer
-
-Create a `UsenetServer` from a `ServerRecord`:
-
-```python
-from usenet import get_known_servers, UsenetServer
-
-record = next(get_known_servers())
-server = record.to_server(timeout=10)
-
-with server:
-    articles = server.get_new_news("comp.test")
+```text
+paganini.bofh.team 119 563
+UsenetServer paganini.bofh.team
+paganini.bofh.team
 ```
 
-## Loading raw ServerRecord data
+## The two functions
 
-If you need to inspect the raw server list:
+| Function | Yields |
+| :--- | :--- |
+| `load_server_records()` | A list of [`ServerRecord`](data-model.md). Use it to read the flags. |
+| `get_known_servers(validate=False, timeout=5)` | `UsenetServer` objects. With `validate=True`, only the servers that answer. |
 
-```python
-from usenet import load_server_records
+`tls_port` is information only. The client does not use TLS.
 
-records = load_server_records()
-print(len(records), "servers available")
-```
+## Directory scrapers
 
-Returns a list of `ServerRecord` objects loaded from the bundled `usenet/data/servers.json`.
-
-## Legacy directory scrapers (optional)
-
-The `usenet.scrappers` module offers historical server discovery:
-
-```python
-from usenet.scrappers import get_elfqrin, get_balocs_list, get_nyx, get_usenettools_isp, get_sok, get_alibis, get_canue
-```
-
-These scrapers hit legacy Usenet directory websites (mostly defunct). To use them, install the scraper extra:
+`usenet.scrappers` has `get_elfqrin`, `get_balocs_list`, `get_nyx`, `get_usenettools_isp`, `get_sok`,
+`get_alibis` and `get_canue`. Each one reads an old web directory and yields `UsenetServer` objects.
 
 ```bash
-pip install usenet[scrape]
+uv pip install --prerelease=allow 'usenet[scrape]'
 ```
 
-With `unblock_requests` installed, dead hosts automatically resolve via the Wayback Machine.
+The scrapers need this extra, which installs `unblock_requests`. Without it they need `requests`,
+which the package does not install. With the extra, a dead site can load from the Internet Archive.
 
-Each scraper returns an iterator of `ServerRecord` objects:
+`validate` is `True` by default: the scraper connects to each host and yields the hosts that answer.
+Run a scraper one time to find candidates. The bundled list does not depend on those sites.
 
-```python
-from usenet.scrappers import get_elfqrin
-
-for record in get_elfqrin(validate=False):
-    print(record.host)
-```
-
-Parameters:
-- `validate=False` — skip connectivity checks (faster)
-- `validate=True` — ping each server before returning (slower, but confirms availability)
-
-### Available scrapers
-
-| Function | Source | Status |
-| --- | --- | --- |
-| `get_elfqrin` | elfqrin.com | mostly defunct |
-| `get_balocs_list` | balocs.org | mostly defunct |
-| `get_nyx` | nyx.net | archived |
-| `get_usenettools_isp` | usenettools.com | archived |
-| `get_sok` | sok.org | archived |
-| `get_alibis` | alibis.org | archived |
-| `get_canue` | canue.org | archived |
-
-Use these as a "refresh once" path to seed an offline list. The bundled list is recommended for production use.
-
-## From dictionary
-
-Create a `ServerRecord` from a dict (useful for custom server lists):
-
-```python
-from usenet import ServerRecord
-
-data = {
-    "host": "news.example.org",
-    "port": 119,
-    "tls_port": 563,
-    "post": True,
-    "auth": "none",
-    "notes": "Public server"
-}
-record = ServerRecord.from_dict(data)
-```
-
-The `.to_server()` method creates a ready-to-connect `UsenetServer`:
-
-```python
-server = record.to_server(timeout=5)
-with server:
-    # use it
-    pass
-```
+---
+[← Prev](posting.md) · [Home](index.md) · [Next →](no-account.md)

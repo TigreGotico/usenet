@@ -1,77 +1,60 @@
 # usenet
+<!-- agent-hint
+covers: what the library does, how to install it, and one offline example
+source: usenet/, pyproject.toml
+generated: no
+verify: python3 -c 'import re,sys,subprocess;t=open("README.md").read();p=re.findall("```python\n(.*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not p or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=__import__("tempfile").mkdtemp()).stdout!=o for c,o in p))'
+see: docs/index.md
+-->
 
-NNTP client and newsgroup-harvesting toolkit for Python. Read and post articles,
-discover public servers, and harvest groups into a text corpus.
+`usenet` is a Python client that reads and posts Usenet articles over NNTP.
+It also ships a list of public servers and turns articles into a text corpus.
 
-Works on Python 3.9–3.13: `nntplib` was removed from the standard library in
-3.13 (PEP 594), so the `standard-nntplib` backport is pulled in automatically
-there.
+> **Warning.** The library uses plain NNTP on port 119, with no TLS.
+> Your login, password and posts cross the network unencrypted. See [Connecting](docs/connecting.md).
 
 ## Install
 
 ```bash
-pip install usenet
-# optional: anti-bot + Wayback transport for the legacy server-list scrapers
-pip install usenet[scrape]
+uv pip install --prerelease=allow usenet
 ```
+
+It needs Python 3.9 or later. On Python 3.13 and later it installs `standard-nntplib`.
 
 ## Quickstart
 
-Read a group:
+This example needs no server. It lists the bundled servers that accept a post with no account.
 
 ```python
-from datetime import timedelta
-from usenet import UsenetServer
+from usenet import load_server_records
 
-with UsenetServer("news.eternal-september.org") as server:
-    for article in server.get_new_news("comp.lang.python", since=timedelta(days=7)):
-        print(article.subject, article.author, article.date)
-        print(article.text)
+for record in load_server_records():
+    if record.anon_post:
+        print(record.host, record.port)
 ```
 
-Post an article (most servers need a free account):
-
-```python
-from usenet import UsenetServer
-
-with UsenetServer("news.eternal-september.org", user="login", pswd="secret") as server:
-    server.post("this is a test", subject="hello", group="misc.test")
+```text
+paganini.bofh.team 119
+news.tcpreset.net 119
 ```
 
-## Server discovery
+To read a group from a server, see [Quickstart](docs/quickstart.md).
 
-A curated, offline list ships with the package:
+## Documentation
 
-```python
-from usenet import get_known_servers
-
-for s in get_known_servers():
-    print(s.url, s._can_post)
-```
-
-The legacy directory scrapers in `usenet.scrappers` are a secondary "refresh
-once" path; their source sites are mostly dead, so with `usenet[scrape]`
-installed requests fall back to the Wayback Machine. See `examples/`.
-
-## Dataset
-
-`dataset.py` harvests a newsgroup into a JSONL corpus (one article per line) for
-publishing to the Hugging Face Hub. See [docs/dataset.md](docs/dataset.md).
-
-```bash
-python dataset.py comp.lang.python --days 30 --out comp.lang.python.jsonl
-```
-
-## Testing
-
-```bash
-pip install -e .[test]
-pytest test/
-```
-
-The unit tests are offline; they exercise article parsing, post framing, the
-bundled server list, and scraper HTML parsing against fixtures.
+| Page | What you get there |
+| :--- | :--- |
+| [Index](docs/index.md) | The reading order. |
+| [Quickstart](docs/quickstart.md) | Read a group and post a test article. |
+| [Connecting](docs/connecting.md) | Login, timeouts, capabilities and failed connections. |
+| [Reading](docs/reading.md) | Fetch articles and their fields. |
+| [Posting](docs/posting.md) | What a post sends. |
+| [Servers](docs/servers.md) | The bundled list and the directory scrapers. |
+| [No-account access](docs/no-account.md) | Servers that need no account, and the probe. |
+| [Data model](docs/data-model.md) | `ServerRecord` and `ArticleRecord`. |
+| [API reference](docs/api-reference.md) | Each public symbol. |
+| [Dataset](docs/dataset.md) | Harvest a group into JSONL. |
 
 ## License
 
-Apache-2.0
+The `pyproject.toml` file states Apache-2.0.

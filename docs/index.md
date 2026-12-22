@@ -1,20 +1,45 @@
 # usenet documentation
+<!-- agent-hint
+covers: the reading order of the docs and one line for each page
+source: docs/
+generated: no
+verify: diff <(ls docs/*.md | grep -v index.md | xargs -n1 basename | sort) <(grep -o '([a-z0-9_-]*\.md)' docs/index.md | tr -d '()' | sort -u)
+see: ../README.md
+-->
 
-This directory contains guides and API reference for the usenet NNTP client and newsgroup-harvesting toolkit.
+`usenet` reads and posts Usenet articles from Python.
 
-## Quick Navigation
+The package ships **8 public servers**, and 2 of them accept a post with no account.
 
-- **[README](../README.md)** — package overview and installation
-- **[Quickstart](quickstart.md)** — five-minute introduction to reading articles and connecting to servers
-- **[Connecting](connecting.md)** — authentication, TLS, timeouts, and server capabilities
-- **[Reading](reading.md)** — fetching newsgroup articles, the Article model, and lazy header/body retrieval
-- **[Posting](posting.md)** — composing and submitting articles to newsgroups
-- **[Servers](servers.md)** — discovering public NNTP servers, ServerRecord model, and the bundled server list
-- **[No-account access](no-account.md)** — anonymous read/post entry points and the `usenet.probe` checker
-- **[Data Model](data-model.md)** — ServerRecord and ArticleRecord frozen dataclasses
-- **[API Reference](api-reference.md)** — concise symbol reference for all public APIs
-- **[Dataset](dataset.md)** — harvesting newsgroups into JSONL corpora for machine learning
+## Quickstart
 
-## Related Projects
+```bash
+uv pip install --prerelease=allow usenet
+```
 
-The **[remailers](../../remailers/docs/index.md)** package builds on usenet to add anonymous messaging via hashed/encrypted subjects (hSub/eSub), PGP encryption, and remailer/nym-server support over Usenet and Tor email.
+```python
+from usenet import load_server_records
+
+records = load_server_records()
+print(len(records), sum(bool(r.anon_read) for r in records), sum(bool(r.anon_post) for r in records))
+```
+
+```text
+8 7 2
+```
+
+## Pages
+
+| Page | What you get there |
+| :--- | :--- |
+| [Quickstart](quickstart.md) | Read a group and post a test article. |
+| [Connecting](connecting.md) | Login, timeouts, capabilities and failed connections. |
+| [Reading](reading.md) | Fetch articles and their fields. |
+| [Posting](posting.md) | What a post sends. |
+| [Servers](servers.md) | The bundled list and the directory scrapers. |
+| [No-account access](no-account.md) | Servers that need no account, and the probe. |
+| [Data model](data-model.md) | `ServerRecord` and `ArticleRecord`. |
+| [API reference](api-reference.md) | Each public symbol. |
+| [Dataset](dataset.md) | Harvest a group into JSONL. |
+
+The [remailers](https://github.com/TigreGotico/remailers) package uses `usenet` for anonymous messages.
