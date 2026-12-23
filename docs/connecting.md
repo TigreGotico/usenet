@@ -1,79 +1,65 @@
-# Connecting to Servers
+# Connecting
+<!-- agent-hint
+covers: how a connection opens, what login sends and what a failed connection does
+source: usenet/server_entry.py
+generated: no
+verify: python3 -c 'import re,sys,io,contextlib,nntplib,unittest.mock as m;t=open("docs/connecting.md").read();P=[];N=m.MagicMock();L=lambda *a:("",type("I",(),dict(lines=list(a))));N.getwelcome.return_value="200 ready (posting ok)";N.getcapabilities.return_value=dict(VERSION=["2"],POST=[]);N.group.return_value=("",1,7,7,"g");N.head.return_value=L(b"Subject: Regex",b"From: alice@example.org",b"Date: Thu, 29 May 2025 14:30:00 GMT");N.body.return_value=L(b"The re module matches patterns.");N.post.side_effect=lambda b:P.append(b.decode().replace("\r",""));nntplib.NNTP=lambda *a,**k:N;f=io.StringIO();r=contextlib.redirect_stdout(f);r.__enter__();[exec(c,{}) for c in re.findall("```python\n(.*?)```",t,re.S)];r.__exit__(None,None,None);sys.exit([f.getvalue() or P[-1]+"\n"]!=re.findall("```text\n(.*?)```",t,re.S) or False)'
+see: reading.md
+-->
 
-## Basic connection
+`UsenetServer(url, user=None, pswd=None, timeout=3)` is one NNTP connection to port 119.
+
+## Example
 
 ```python
 from usenet import UsenetServer
 
-with UsenetServer("news.eternal-september.org") as server:
-    # connection is established automatically on enter
-    print(server.ping())
+with UsenetServer("news.example.org", user="name", pswd="password", timeout=10) as server:
+    if server.alive:
+        print(server.welcome_message)
+        print(server.capabilities)
+        print(server.can_post)
 ```
 
-## Authentication
+The output has this form:
 
-Pass username and password if the server requires it:
-
-```python
-with UsenetServer("news.example.org", user="myname", pswd="mypassword") as server:
-    articles = server.get_new_news("comp.test")
+```text
+200 ready (posting ok)
+{'VERSION': ['2'], 'POST': []}
+True
 ```
 
-## TLS/SSL
+## Steps
 
-The default port is 119 (plain NNTP). For TLS, pass the hostname directly; `UsenetServer` does not yet expose a `tls_port` parameter. To use a TLS server, you may need to use port 563 or check the server's documentation.
+1. Give a host name. The class has no option for the port or for TLS.
+2. Give `user` and `pswd` if the server needs a login. The library logs in only when you give both.
+3. Set `timeout` in seconds. The default is 3.
+4. Check `server.alive` before you send a command.
 
-For servers loaded from `ServerRecord`, use the `to_server()` classmethod:
+## Security
 
-```python
-from usenet import load_server_records
+The connection is plain NNTP. A person on the network path can read the password, the group names and the articles.
+Do not use a password that you use for another service.
+The server, and each person on the path, also sees your IP address.
 
-records = load_server_records()
-for record in records:
-    if record.tls_port:
-        # TLS port available; adjust your connection logic
-        print(f"{record.host}:{record.tls_port}")
-```
+## Failed connections
 
-## Timeouts
+When the connection is refused, times out, or gets an NNTP error, the library does not raise. `alive` becomes `False`,
+and `ping()` returns `False`.
+After that, `get_articles`, `get_new_news` and `get_article` raise `AttributeError`.
 
-Set a connection timeout (default is 3 seconds):
+A server that accepts the connection and closes it at once makes `connect()`, `ping()` and the `with` statement raise
+`EOFError`. Catch it when you try a list of servers.
 
-```python
-with UsenetServer("news.example.org", timeout=10) as server:
-    # allows up to 10 seconds for the initial connection
-    articles = server.get_new_news("comp.test")
-```
+## can_post
 
-## Welcome message and capabilities
+`can_post` is `True` when the server lists `POST` in its capabilities. With no capability list, the value comes from
+the server record, or from `(posting ok)` or `(no posting)` in the welcome message. The library reads that text only
+when you read `server.welcome_message`. Before that, `can_post` is `None`. Read `welcome_message` first.
 
-After connecting, inspect the server's capabilities:
+## Without `with`
 
-```python
-with UsenetServer("news.eternal-september.org") as server:
-    print(server.welcome_message)
-    print(server.capabilities)
-    print("Can post:", server.can_post)
-```
+The first command opens the connection. Call `server.quit()` to close it.
 
-- `welcome_message` — the server's greeting string, which may include "(posting ok)" or "(no posting)".
-- `capabilities` — a dict of supported NNTP extensions (see RFC 3977).
-- `can_post` — boolean, or None if not yet determined. The property checks both `capabilities` and the welcome message.
-- `alive` — boolean, True if the connection is active.
-
-## Lazy connection
-
-`UsenetServer` uses lazy connection: the NNTP socket is not opened until the first command (e.g., `get_new_news` or `ping`). Exiting the `with` block always calls `quit()` to close gracefully.
-
-## Manual connection
-
-If not using a context manager:
-
-```python
-server = UsenetServer("news.example.org")
-server.connect()  # open the socket
-articles = server.get_new_news("comp.test")
-server.quit()     # close
-```
-
-Note: `quit()` may raise exceptions if the connection is already dead; wrapping in try/except is recommended.
+---
+[← Prev](quickstart.md) · [Home](index.md) · [Next →](reading.md)

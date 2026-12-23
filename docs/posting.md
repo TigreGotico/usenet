@@ -1,70 +1,53 @@
-# Posting Articles
+# Posting
+<!-- agent-hint
+covers: what UsenetServer.post sends
+source: usenet/server_entry.py:UsenetServer.post
+generated: no
+verify: python3 -c 'import re,sys,io,contextlib,nntplib,unittest.mock as m;t=open("docs/posting.md").read();P=[];N=m.MagicMock();L=lambda *a:("",type("I",(),dict(lines=list(a))));N.getwelcome.return_value="200 ready (posting ok)";N.getcapabilities.return_value=dict(VERSION=["2"],POST=[]);N.group.return_value=("",1,7,7,"g");N.head.return_value=L(b"Subject: Regex",b"From: alice@example.org",b"Date: Thu, 29 May 2025 14:30:00 GMT");N.body.return_value=L(b"The re module matches patterns.");N.post.side_effect=lambda b:P.append(b.decode().replace("\r",""));nntplib.NNTP=lambda *a,**k:N;f=io.StringIO();r=contextlib.redirect_stdout(f);r.__enter__();[exec(c,{}) for c in re.findall("```python\n(.*?)```",t,re.S)];r.__exit__(None,None,None);sys.exit([f.getvalue() or P[-1]+"\n"]!=re.findall("```text\n(.*?)```",t,re.S) or False)'
+see: servers.md
+-->
 
-## Post a message
+`post(text, subject, group, from_address=None, headers=None)` sends one article.
 
-Use `server.post()` to submit an article to a newsgroup:
+## Example
 
 ```python
 from usenet import UsenetServer
 
-with UsenetServer("news.example.org", user="login", pswd="secret") as server:
-    server.post(
-        text="This is the message body.",
-        subject="Test Subject",
-        group="misc.test",
-        from_address="optional@custom.address"
-    )
+with UsenetServer("news.example.org", user="name", pswd="password") as server:
+    server.post("The message body.", subject="Test", group="misc.test,alt.test",
+                headers={"Reply-To": "me@example.org"})
 ```
 
-Parameters:
-- `text` (str) — the article body
-- `subject` (str) — the Subject header
-- `group` (str) — the newsgroup(s) to post to (e.g., `comp.test`)
-- `from_address` (str, optional) — the From header; defaults to `Anonymous User <anonymous@example.com>`
-- `headers` (dict, optional) — additional RFC-822 headers
+The library sends this text:
 
-## Custom headers
+```text
+Reply-To: me@example.org
+Subject: Test
+Newsgroups: misc.test,alt.test
+From: Anonymous User <anonymous@example.com>
 
-Pass a dict of extra headers:
-
-```python
-with UsenetServer("news.example.org", user="login", pswd="secret") as server:
-    server.post(
-        text="Message body",
-        subject="Subject",
-        group="comp.test",
-        headers={
-            "From": "me@example.org",
-            "Reply-To": "me@example.org",
-            "X-Custom": "value",
-        }
-    )
+The message body.
 ```
 
-The `Subject`, `Newsgroups`, and `From` headers are set automatically (from the parameters); any custom dict is merged with these.
+## Headers
 
-## Posting requirements
+| Header | Value |
+| :--- | :--- |
+| `Subject` | `subject`. It replaces a value in `headers`. |
+| `Newsgroups` | `group`, with commas between several groups. It replaces a value in `headers`. |
+| `From` | `from_address`, else `headers["From"]`, else `Anonymous User <anonymous@example.com>`. |
+| Other | As in `headers`. |
 
-- The server must allow posting. Check `server.can_post` and `server.capabilities` first.
-- Most public servers require a free account (username and password).
-- The `misc.test` and `alt.test` groups are intended for testing and accept posts from anyone.
+The library sends UTF-8 bytes and adds no `Content-Type` header.
+It does not check the values: a line break in `subject` or in a header value adds a header line.
+Remove line breaks from text that you get from another person.
 
-## Multi-group posts
+## What "anonymous" does not mean
 
-Post to multiple groups by separating with commas:
+The default `From` value hides no identity. The server sees your IP address and your login,
+and it can put information about your connection in the article headers.
+For anonymity you need another layer, such as Tor or a remailer. This library does not provide one.
 
-```python
-server.post(
-    text="body",
-    subject="subject",
-    group="comp.test,misc.test"
-)
-```
-
-## Character encoding
-
-Articles are encoded as UTF-8 by the NNTP client. If your text contains non-ASCII characters, pass them directly as Python strings; encoding is handled automatically.
-
-## Examples
-
-See `examples/posting.py` for a complete example.
+---
+[← Prev](reading.md) · [Home](index.md) · [Next →](servers.md)
