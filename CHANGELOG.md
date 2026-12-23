@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1a2](https://github.com/TigreGotico/usenet/tree/0.1.1a2) (2026-12-23)
+
+[Full Changelog](https://github.com/TigreGotico/usenet/compare/0.1.1a1...0.1.1a2)
+
+**Merged pull requests:**
+
+- docs: README, docs index, navigation and agent hints [\#7](https://github.com/TigreGotico/usenet/pull/7) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.1a1](https://github.com/TigreGotico/usenet/tree/0.1.1a1) (2026-09-25)
 
 [Full Changelog](https://github.com/TigreGotico/usenet/compare/0.1.0a2...0.1.1a1)
